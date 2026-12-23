@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h1>Composition d'algorithmique</h1>
+<form method="post" class="bloc">
+  {% csrf_token %}
+  {% if form.errors %}<p class="erreur">Matricule ou mot de passe incorrect. Vérifiez la saisie.</p>{% endif %}
+  <label for="id_username">Matricule</label>
+  <input id="id_username" name="username" autocomplete="username" required autofocus>
+  <label for="id_password">Mot de passe</label>
+  <input id="id_password" type="password" name="password" autocomplete="current-password" required>
+  <button>Se connecter</button>
+</form>
+{% endblock %}

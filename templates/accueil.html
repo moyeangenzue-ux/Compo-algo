@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h1>{{ user.get_full_name|default:user.username }}</h1>
+<p>Matricule : {{ user.username }}</p>
+{% for m in messages %}<p class="erreur">{{ m }}</p>{% endfor %}
+{% for c in compositions %}
+  <div class="bloc"><strong>{{ c.titre }}</strong><br>Durée : {{ c.duree_minutes }} minutes
+  {% if c.copie %}
+    <a href="{% url 'composer' c.pk %}">{% if c.copie.terminee %}Voir ma copie{% else %}Reprendre la composition{% endif %}</a>
+  {% else %}
+    <form method="post" action="{% url 'demarrer' c.pk %}">{% csrf_token %}<button>Commencer la composition</button></form>
+  {% endif %}</div>
+{% empty %}
+  <p class="bloc">Aucune composition ouverte pour le moment.</p>
+{% endfor %}
+<form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button>Se déconnecter</button></form>
+{% endblock %}

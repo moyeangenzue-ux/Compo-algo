@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block contenu %}
+<style>
+main{max-width:none;padding:1rem}
+.haut{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+#chrono{font:700 1.4rem ui-monospace,Consolas,monospace}
+.onglets{display:flex;gap:.4rem;flex-wrap:wrap;margin:.75rem 0}
+.onglets button{width:auto;padding:.5rem .9rem;background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.onglets button.actif{background:var(--accent);color:#fff}
+.ex{display:none;grid-template-columns:1fr 1fr;grid-template-areas:"enonce editeur" "terminal terminal";gap:1rem}
+.ex.actif{display:grid}
+.enonce{grid-area:enonce}.editeur{grid-area:editeur}.terminal{grid-area:terminal}
+textarea,pre{font:14px/1.45 ui-monospace,Consolas,monospace}
+textarea{width:100%;margin:0;padding:.6rem;border:1px solid var(--trait);resize:vertical}
+.code{min-height:22rem;tab-size:2;white-space:pre}
+.barre{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+.barre button{width:auto;flex:1}
+button:disabled{opacity:.45;cursor:not-allowed}
+.sortie{background:#10231f;color:#d8f3ea;padding:.7rem;min-height:5rem;white-space:pre-wrap;margin:.5rem 0}
+.note{font-weight:700}
+#fil{position:fixed;inset:-30%;overflow:hidden;pointer-events:none;opacity:.12;transform:rotate(-20deg);z-index:9;font-weight:700}
+#fil span{display:inline-block;margin:1.2rem 2rem}
+@media(max-width:800px){.ex.actif{grid-template-columns:1fr;grid-template-areas:"enonce" "editeur" "terminal"}}
+.enonce,.sortie,.onglets{-webkit-user-select:none;user-select:none}
+#verrou{position:fixed;inset:0;background:rgba(16,35,31,.96);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;text-align:center}
+#verrou[hidden]{display:none}
+@media print{body{display:none}}
+.haut{position:sticky;top:0;background:var(--fond);z-index:50;padding:.3rem 0}
+.outils{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.4rem}
+.outils button{width:auto;padding:.4rem .7rem;background:#fff;color:var(--accent);border:1px solid var(--accent);font:inherit}
+@media(max-width:800px){textarea{font-size:16px}.code{min-height:14rem}main{padding:.6rem}}
+</style>
+{% csrf_token %}
+<div id="verrou" hidden><div class="bloc"><h2>Plein écran obligatoire</h2>
+<p>La composition se déroule en plein écran. Copier, couper, coller et le clic droit sont désactivés. Chaque sortie du plein écran ou de cet onglet est enregistrée et visible par l'enseignant. Le chronomètre continue de tourner.</p>
+<button type="button" id="b-plein">Passer en plein écran</button></div></div>
+<div id="fil" aria-hidden="true"{% if surveille %} data-surveille="1"{% endif %} data-texte="{{ copie.etudiant.get_full_name }} {{ copie.etudiant.username }}"></div>
+<noscript><p class="bloc erreur">JavaScript est obligatoire pour composer. Activez-le puis actualisez la page.</p></noscript>
+<div id="examen" hidden>
+<div class="haut"><h1>{{ copie.composition.titre }}</h1><div id="chrono" data-restant="{{ restant }}"></div></div>
+{% if copie.soumise_le %}<p class="bloc note">Composition terminée. Note totale : {{ total|floatformat:"-2" }} / {{ maximum }}</p>{% endif %}
+<div class="onglets">{% for r in reponses %}<button type="button" data-o="{{ r.ordre }}"{% if forloop.first %} class="actif"{% endif %}>Exercice {{ r.ordre }}</button>{% endfor %}</div>
+{% for r in reponses %}
+<section class="ex{% if forloop.first %} actif{% endif %}" data-ordre="{{ r.ordre }}" data-fait="{% if r.note is not None %}1{% endif %}">
+  <div class="enonce bloc">
+    <h2>{{ r.exercice.titre }}</h2>
+    <p>{{ r.exercice.get_niveau_display }}, {{ r.exercice.bareme }} points</p>
+    <p>{{ r.exercice.enonce|linebreaksbr }}</p>
+    {% if r.exercice.exemple_entrees %}<strong>Exemple d'entrées</strong><pre>{{ r.exercice.exemple_entrees }}</pre>{% endif %}
+    <strong>Sortie attendue pour cet exemple</strong><pre>{{ r.exercice.sortie_attendue }}</pre>
+  </div>
+  <div class="editeur">
+    <textarea class="code" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">{% if r.code %}{{ r.code }}{% else %}{{ squelette }}{% endif %}</textarea>
+    <div class="outils">{% for s in symboles %}<button type="button" class="ins" data-t="{{ s }}">{{ s }}</button>{% endfor %}<button type="button" class="ins" data-t="  ">⇥</button></div>
+    <div class="barre"><button type="button" class="b-exec">Exécuter</button><button type="button" class="b-test">Tester l'exemple</button><button type="button" class="b-sub">Soumettre</button></div>
+  </div>
+  <div class="terminal bloc">
+    <strong>Terminal</strong>
+    <label>Entrées pour « Exécuter » (une valeur par ligne)<textarea class="entrees" rows="3" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">{{ r.exercice.exemple_entrees }}</textarea></label>
+    <pre class="sortie"></pre>
+    <p class="note">{% if r.note is not None %}Note : {{ r.note|floatformat:"-2" }} / {{ r.exercice.bareme }}{% endif %}</p>
+  </div>
+</section>
+{% endfor %}
+</div>
+<p><a href="{% url 'accueil' %}">Retour à l'accueil</a></p>
+<script>
+(function(){
+document.getElementById("examen").hidden=false;
+const csrf=document.querySelector("[name=csrfmiddlewaretoken]").value,base="/composer/{{ copie.composition_id }}/";
+const api=(o,a,c)=>fetch(base+o+"/"+a+"/",{method:"POST",headers:{"X-CSRFToken":csrf,"Content-Type":"application/json"},body:JSON.stringify(c)}).then(r=>r.json());
+const fil=document.getElementById("fil");
+for(let i=0;i<200;i++){const s=document.createElement("span");s.textContent=fil.dataset.texte;fil.appendChild(s);}
+document.querySelectorAll(".onglets button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".onglets button,.ex").forEach(e=>e.classList.remove("actif"));
+  b.classList.add("actif");document.querySelector('.ex[data-ordre="'+b.dataset.o+'"]').classList.add("actif");});
+const exos=[...document.querySelectorAll(".ex")];
+const verrouille=ex=>{ex.dataset.fait="1";ex.querySelector(".code").readOnly=true;ex.querySelector(".b-sub").disabled=true;};
+const affiche=(ex,d)=>{ex.querySelector(".sortie").textContent=(d.sortie||"")+(d.erreur?"\n⚠ "+d.erreur:"");};
+const soumet=ex=>api(ex.dataset.ordre,"soumettre",{code:ex.querySelector(".code").value}).then(d=>{
+  const n=ex.querySelector(".note");
+  if(d.erreur){n.textContent=d.erreur;return;}
+  verrouille(ex);n.textContent="Note : "+d.note.replace(/\.?0+$/,"")+" / "+d.bareme+" ("+d.reussis+" test(s) réussi(s) sur "+d.total+")";});
+exos.forEach(ex=>{
+  const o=ex.dataset.ordre,code=ex.querySelector(".code"),ent=ex.querySelector(".entrees");
+  if(ex.dataset.fait)verrouille(ex);
+  ex.querySelectorAll(".ins").forEach(b=>{b.onpointerdown=e=>e.preventDefault();
+    b.onclick=()=>{if(code.readOnly)return;code.focus();document.execCommand("insertText",false,b.dataset.t);};});
+  let t;code.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>api(o,"sauver",{code:code.value}),1200);});
+  code.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();document.execCommand("insertText",false,"  ");}});
+  ex.querySelector(".b-exec").onclick=()=>api(o,"executer",{code:code.value,entrees:ent.value}).then(d=>affiche(ex,d));
+  ex.querySelector(".b-test").onclick=()=>api(o,"tester",{code:code.value}).then(d=>{affiche(ex,d);
+    if(!d.erreur)ex.querySelector(".sortie").textContent+=d.ok?"\n✔ Résultat conforme à l'exemple.":"\n✘ Résultat différent de l'exemple attendu.";});
+  ex.querySelector(".b-sub").onclick=()=>{window.__dlg=1;const ok=confirm("Soumettre cet exercice ? Vous ne pourrez plus le modifier.");setTimeout(()=>window.__dlg=0,800);if(ok)soumet(ex);};
+});
+if(fil.dataset.surveille){
+  const stop=e=>e.preventDefault();
+  ["copy","cut","paste","contextmenu","dragstart","drop"].forEach(n=>document.addEventListener(n,stop));
+  document.addEventListener("beforeinput",e=>{if(/^insertFrom(Paste|Drop|Yank)/.test(e.inputType))e.preventDefault();});
+  document.addEventListener("keydown",e=>{const k=e.key.toLowerCase();
+    if(((e.ctrlKey||e.metaKey)&&["c","v","x","insert","p","s","u"].includes(k))||(e.shiftKey&&["insert","delete"].includes(k))||k==="printscreen")e.preventDefault();});
+  const racine=document.documentElement,verrou=document.getElementById("verrou");
+  const demande=racine.requestFullscreen||racine.webkitRequestFullscreen;
+  const plein=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  let derniere=0;
+  const sortie=()=>{const t=Date.now();if(window.__dlg||t-derniere<1500)return;derniere=t;
+    fetch(base+"sortie/",{method:"POST",headers:{"X-CSRFToken":csrf}});};
+  const verifie=()=>{verrou.hidden=plein();};
+  if(demande){
+    document.getElementById("b-plein").onclick=()=>{const r=demande.call(racine);if(r&&r.catch)r.catch(()=>{});};
+    ["fullscreenchange","webkitfullscreenchange"].forEach(n=>document.addEventListener(n,()=>{if(!plein())sortie();verifie();}));
+    verifie();
+  }
+  setInterval(()=>fetch(base+"battement/",{method:"POST",headers:{"X-CSRFToken":csrf}}),10000);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)sortie();});
+  window.addEventListener("blur",sortie);
+}
+const chrono=document.getElementById("chrono"),reste=+chrono.dataset.restant,debut=performance.now();
+const tic=()=>{const r=Math.max(0,Math.round(reste-(performance.now()-debut)/1000));
+  chrono.textContent=String(Math.floor(r/60)).padStart(2,"0")+":"+String(r%60).padStart(2,"0");
+  if(r===0){clearInterval(h);const a=exos.filter(e=>!e.dataset.fait);if(a.length)Promise.all(a.map(soumet)).then(()=>location.reload());}};
+const h=setInterval(tic,1000);tic();
+})();
+</script>
+{% endblock %}

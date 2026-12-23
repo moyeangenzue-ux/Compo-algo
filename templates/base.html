@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composition d'algorithmique</title>
+<style>
+:root{--fond:#eef3f1;--carte:#fff;--encre:#14302b;--accent:#0f6b5c;--trait:#b9ccc6}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--fond);color:var(--encre)}
+main{max-width:26rem;margin:0 auto;padding:2rem 1rem}
+h1{font-size:1.5rem;line-height:1.2}
+.bloc{background:var(--carte);border:1px solid var(--trait);border-left:4px solid var(--accent);padding:1rem;margin-bottom:1rem}
+label{display:block;font-weight:600}
+input{width:100%;padding:.7rem;margin:.25rem 0 1rem;border:1px solid var(--trait);font:inherit}
+button{width:100%;padding:.8rem;background:var(--accent);color:#fff;border:0;font:inherit;cursor:pointer}
+.erreur{color:#a12620}
+</style>
+</head>
+<body><main>{% block contenu %}{% endblock %}</main></body>
+</html>
