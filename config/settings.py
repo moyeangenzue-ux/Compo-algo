@@ -45,4 +45,5 @@ LANGUAGE_CODE = "fr"
 TIME_ZONE = "Africa/Abidjan"
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
